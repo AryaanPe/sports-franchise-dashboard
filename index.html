@@ -1114,8 +1114,10 @@ body.model-loading #p-model #btn-download, body.model-loading #p-model #btn-rese
     <h1>Where the numbers come from</h1>
     <p>All the data are public. They are joined on the 2023 Census metro definitions; San Jose is counted with San Francisco and Riverside with Los Angeles, since each pair is one sports market, which leaves 385 markets.</p>
   </div>
-  <div class="grid two">
-    <div class="card"><h3>Datasets</h3><div id="c-dm-catalog"></div><p class="src" data-src="catalog"></p></div>
+  <div class="card"><h3>Datasets</h3><p class="note">Public files we downloaded, what each one shows and where it is used.</p><div id="c-dm-catalog"></div><p class="src" data-src="catalog"></p></div>
+  <div class="card"><h3>Scraped data</h3><p class="note">Data we collected from web pages and public feeds with scripts, because no bulk file exists.</p><div id="c-dm-scraped"></div></div>
+  <div class="card"><h3>Models we built</h3><p class="note">Every model in the analysis, the algorithm behind it and what it predicts.</p><div id="c-dm-models"></div></div>
+  <div>
     <div class="card"><h3>Terms used</h3>
       <dl class="terms">
         <dt>Market fit</dt><dd>How closely a market resembles the markets that host a team in the league today. A lasso logistic regression and LightGBM on 26 features, averaged and recalibrated so that 0.70 means markets like this host a team about 70% of the time.</dd>
@@ -8000,8 +8002,124 @@ function checks() {
   table($('#c-ck-cval'), [{ key: 'model', label: 'Validation' }, { key: 'events', label: 'Decisions', num: true, fmt: F.int }, { key: 'top3', label: 'Pick in top 3', num: true, fmt: F.pct0 }, { key: 'median_rank', label: 'Median rank', num: true, fmt: F.d1 }], D.choice_validation, { sortable: false });
 }
 const PROV = [['measured', 'Measured', C.plum], ['estimated', 'Estimated', C.violet], ['assumed', 'Assumed', C.coral], ['identifier', 'Label', C.grey]];
+const DATASETS = [
+  { dataset: 'Census American Community Survey (ACS)', years: '2020-2024', showed: 'Host markets are large: the median metro with a big-4 team has 2.81M people, against 224k for metros without one.', used: 'Market fit features, the spending model (householder age by income), forecasts, site catchments. Pick a Market, Market Details' },
+  { dataset: 'BEA regional accounts', years: '1969-2024', showed: 'Income, GDP and population history for every metro.', used: 'Growth forecasts, real income in market fit, the economic impact study. Pick a Market, Market Details, Economic Impact' },
+  { dataset: 'Census population estimates', years: '2020-2025', showed: 'Latest metro population.', used: 'Current size; a holdout check on the forecasts. Market Details' },
+  { dataset: 'Census County Business Patterns', years: '2023', showed: 'Workplaces with 1,000+ staff and hotel jobs by metro.', used: 'Market fit business features; the scorecard\'s corporate base; sharing visitor spending across metros' },
+  { dataset: 'BLS Consumer Expenditure Survey microdata', years: '2025', showed: 'U.S. households spent $130 a year on sporting-event tickets in 2025, up from $121 in 2024.', used: 'The ticket-spending model. Fans and Spending, Market Details, Pick a Market, the scorecard' },
+  { dataset: 'Census state and local government finance', years: '2023', showed: 'City and county taxes and debt.', used: 'The scorecard\'s local tax base and debt criterion (15%). Market Details' },
+  { dataset: 'FAA passenger boardings', years: '2025', showed: 'Airport passengers and hub class by metro.', used: 'Market fit size features' },
+  { dataset: 'FTA National Transit Database', years: '2019-2024', showed: 'Transit trips by metro.', used: 'Linked in the metro panel and used in the venue access analysis; not shown on the dashboard' },
+  { dataset: 'Census LODES crosswalk', years: '2020 blocks, 2023 metros', showed: 'Which county and place belongs to which metro.', used: 'Summing BEA county data to metros' },
+  { dataset: 'Census Gazetteer', years: '2025', showed: 'Land area and the internal point of each metro, place and tract.', used: 'Density, distances, map positions, drive-time maps' },
+  { dataset: 'NCES IPEDS directory', years: '2024', showed: 'Where colleges are.', used: 'Placing college ticket revenue in metros. Market Details' },
+  { dataset: 'Sports Data Library (NCAA football ticket sales)', years: '2005-2024', showed: 'Ticket revenue by school.', used: 'College competition. Market Details; the scorecard robustness check' },
+  { dataset: 'National Household Travel Survey', years: '2022', showed: 'How far people travel for recreational trips.', used: 'Distance-decay weights for site catchments; not shown on the dashboard' },
+  { dataset: 'Mobility Database (GTFS catalog)', years: 'pulled October 2026', showed: 'Which transit feeds cover a site.', used: 'Site catchment profiles; not shown on the dashboard' },
+  { dataset: 'BLS QCEW, sports teams and clubs (NAICS 711211)', years: '2014-2025', showed: 'Team payroll is a median 0.34% of metro wages.', used: 'Economic Impact' },
+  { dataset: 'Zillow Home Value Index by ZIP', years: '2000-2026', showed: 'Home values by ZIP, near and far from venues.', used: 'Home values near venues opened 2004-2020. Economic Impact' },
+  { dataset: 'CPI-U', years: '1913-2025', showed: 'Consumer price index.', used: 'Venue costs in 2025 dollars; real income' },
+  { dataset: 'Lahman Baseball Database', years: '1871-2025', showed: 'MLB attendance, wins, postseason and stable ballpark IDs.', used: 'Win and new-ballpark effects, expansion-team win paths in the pro forma. Fans and Spending' },
+  { dataset: 'Pro-Football-Reference via TidyTuesday', years: '2000-2019', showed: 'NFL attendance and standings.', used: 'NFL attendance; the check on the ESPN game data (correlation 0.996 across 637 team-seasons)' },
+  { dataset: 'American Time Use Survey', years: '2011-2025', showed: 'Who attends sporting events, by age, sex and income.', used: 'Attendance rates in the pilot site analysis. Pilot region pages' },
+  { dataset: 'Tax Foundation sales tax rates', years: 'midyear 2026', showed: 'State and average local sales tax rates.', used: 'The sales tax check. Financial Model, early range' },
+  { dataset: 'Team locations (built by us)', years: '2026 seasons', showed: 'Every MLB, MLS, NBA, NFL, NHL, NWSL and WNBA team mapped to a metro, with moves since 2000.', used: 'The market fit target; the 2000 backtest; the rings on Pick a Market' },
+  { dataset: 'Venue deals and other reference tables (built by us)', years: '1960-2026', showed: '17 recent venue deals (NFL 7, NBA 5, MLB 3, NHL 2), each with one source; league moves, team losses, 2026 candidates and expansion fees.', used: 'Public share in the pro forma; the closest deals; the choice model. Market Details, Financial Model' },
+  { dataset: 'Census cartographic boundaries (us-atlas)', years: '3.0.1', showed: 'State outlines.', used: 'The market map' },
+];
+const SCRAPED = [
+  { source: 'Basketball-Reference season pages', how: 'scrape_nba_attendance.sh and parse_nba_attendance.py read each season page', got: 'NBA attendance, wins and arena, 2000-01 to 2025-26', used: 'The attendance index and the NBA win effect in the pro forma. Fans and Spending', limit: 'Announced attendance; the site rate-limits, so the first pull is slow' },
+  { source: 'ESPN public scoreboard feed', how: 'fetch_espn_attendance.py reads the feed game by game (about an hour the first time)', got: 'Game attendance: NHL 2005-06 on, MLS 2010 on, NFL 2000 on, WNBA 2003 on, NWSL 2013 on', used: 'NHL, MLS, women\'s league and NFL stadium analyses; the smaller-league models. Fans and Spending, pilot region pages', limit: 'An unofficial feed; ESPN\'s attendance web pages block scripts. NFL checked against Pro-Football-Reference' },
+  { source: 'Wikipedia venue list pages', how: 'parse_venues.py reads the list tables', got: 'Capacity and opening year of current venues; U.S. indoor arenas', used: 'Pro forma capacity; arenas an NBA or NHL candidate could use. Market Details', limit: 'Crowd-edited (CC BY-SA)' },
+  { source: 'Wikipedia venue infoboxes', how: '20_venue_costs.py calls the MediaWiki API for each venue', got: 'The first dollar amount in each venue\'s cost field', used: 'Venue build costs in 2025 dollars; the pro forma. Financial Model, Market Details', limit: 'Nominal figures converted with CPI-U; sourced corrections in venue_cost_overrides.csv; Canadian-dollar figures dropped' },
+  { source: 'SEC EDGAR 10-K filings', how: 'fetch_sec_filings.py downloads the filings and step 27 parses the text', got: 'Revenue lines, turnstile counts and license fees for the Braves, MSG Sports and Liberty Media', used: 'What teams earn. Financial Model', limit: 'Only these companies publish accounts; SEC asks scripts to identify themselves' },
+  { source: 'Google Trends (pytrends)', how: '16_fan_interest.py pulls search interest for each league by TV market', got: 'Interest scaled 0 to 100 within each league, five years to October 2026', used: 'Smaller-league and women\'s team models. Pilot region pages', limit: 'Search interest, not fan counts; matched to metros by principal city' },
+  { source: 'OpenStreetMap (Overpass API)', how: 'osm_venue_access.py queries each venue and caches the response', got: 'Parking lots, rail stations and bus stops near each current venue', used: 'The venue access analysis (step 56); not shown on the dashboard', limit: 'ODbL; depends on how completely a place is mapped' },
+  { source: 'OSRM and TomTom routing', how: 'Drive times from every census tract to each pilot site, cached in data/raw', got: 'Drive minutes in free-flow, weekday 5:30pm and Sunday 11am traffic', used: 'The drive-time map and the site catchments. Pilot region pages', limit: 'Pilot sites only; a TomTom key is needed only to route a new site' },
+];
+const STEP_BRIEF = {
+  '03': ['43 metros host the 115 U.S. big-4 teams; the median host has 2.81M people against 224k for the rest', 'Background for the market fit features'],
+  '04': ['Rank correlations, attendance drivers within team and season, and MLB win and new-ballpark effects', 'Win and new-ballpark terms in the pro forma'],
+  '05': ['Utilization and fan-base strength for NHL, MLS and NFL teams from game data', 'Attendance index; pro forma capacity and utilization'],
+  '06': ['Market fit for every market and league; out-of-fold AUC 0.964 to 0.994', 'Pick a Market, Market Details, Compare Markets, the scorecard, Model Checks'],
+  '07': ['Five ways of combining the two models compared; the recalibrated average is used', 'Model Checks'],
+  '08': ['What moves a score, summed over five feature groups; size carries 39% to 60%', 'Model Checks, Market Details'],
+  '09': ['Refit on 2000 data: AUC 0.993 against 0.992 for size alone in the NFL, 0.997 against 0.999 in MLB', 'Model Checks'],
+  '10': ['Accuracy with feature groups removed, and with size alone', 'Analysis only'],
+  '11': ['U.S. households spent $130 a year on sporting-event tickets in 2025, up from $121 in 2024', 'Fans and Spending, Market Details, Pick a Market, the scorecard'],
+  '12': ['Six ticket-buyer segments from a regression tree', 'Fans and Spending'],
+  '13': ['Residents plus visitors by metro, and spending per team once a team is added', 'Market Details, Fans and Spending, the scorecard'],
+  '14': ['Modeled spending sits inside the observed range in 15 of the 23 metros the survey identifies', 'Fans and Spending'],
+  '15': ['Population and relative income to 2035; the ensemble errs 3.5% over ten years against 4.7% for extending the trend', 'Pick a Market, Market Details, the scorecard'],
+  '16': ['Google Trends interest in each league by TV market', 'Smaller-league models'],
+  '17': ['The attendance model errs 0.116 against 0.101 for last year\'s attendance; it is used for drivers and cold starts', 'Demand spread in the pro forma'],
+  '18': ['Utilization, size elasticity, win and new-ballpark effects and the demand spread (SD 0.29)', 'Pro forma'],
+  '19': ['Attendance of teams that moved into a market, indexed to their first season', 'Pro forma attendance path'],
+  '21': ['One row per simulation: 5,000 draws of 30 seasons for each case', 'Market Details, Financial Model early range'],
+  '22': ['Public cost and cost per attendee for each case; Charlotte MLB median $384M, $11.48 per attendee', 'Market Details, Financial Model'],
+  '23': ['What drives the spread: build cost 76%, public share 15%, demand 8%, winning under 1%', 'Financial Model early range'],
+  '24': ['The pro forma with the attendance path real MLB expansion teams took', 'Analysis check'],
+  '25': ['Real deals approved 2022 to 2025 land at the 77th percentile of the simulated range', 'Financial Model, Market Details'],
+  '26': ['A $300M cap, $6.1M rent and a $3 surcharge together cut Charlotte MLB from $11.48 to $2.46 per attendee', 'Financial Model early range'],
+  '27': ['Braves and MSG Sports revenue, turnstile counts and license fees from 10-Ks', 'Financial Model, what teams earn'],
+  '28': ['At $123 per visiting fan, sales tax repays 10% to 12% of Charlotte MLB\'s yearly public cost at the combined rate', 'Financial Model early range'],
+  '29': ['Venue age when teams left U.S. markets, against the venues in use now', 'Analysis only'],
+  '31': ['Metro size explains under 3% of attendance differences in MLS, NWSL, USL and WNBA; in the NWSL, size plus fan interest explains 57%', 'Pilot region pages'],
+  '32': ['Residents, income, jobs and ticket spending within set distances and drive times of the pilot sites', 'Pilot region pages, drive-time map'],
+  '33': ['Who attends sporting events, from the American Time Use Survey', 'Pilot region pages'],
+  '34': ['Pilot-site catchments in weekday 5:30pm and Sunday 11am traffic', 'Pilot region pages, drive-time map'],
+  '35': ['Where attendees live for the five venue model cases', 'Pilot region pages'],
+  '36': ['El Paso held out: highest big-4 score 0.19; predicted USL crowd 5,462 against 5,514 actual', 'El Paso Blind Test'],
+  '37': ['The scorecard for 43 market and league pairs; four reach GO', 'Home, Market Details, Compare Markets'],
+  '38': ['The scorecard re-scored under other reference sets, spending measures and seeds', 'Analysis only'],
+  '39': ['The odds of being picked are 2.05 times higher per standard deviation of distance to the nearest team and 1.99 times for size', 'Market Details, Model Checks'],
+  '40': ['Each model\'s ranks against the markets leagues are pursuing in 2026', 'Model Checks'],
+  '41': ['Modern arenas an NBA or NHL candidate could use', 'Market Details'],
+  '42': ['The three most similar past entrants to each candidate, and how those teams did', 'Market Details'],
+  '43': ['Income per person -3.4% (95% interval -8.1% to +2.0%) after a first big-4 team; none of the six estimates differs from zero', 'Economic Impact'],
+  '44': ['Synthetic controls with placebo tests, one city at a time', 'Economic Impact'],
+  '45': ['Team payroll is a median 0.34% of metro wages', 'Economic Impact'],
+  '46': ['Home values within 2 miles of venues opened 2004-2020, against ZIPs 4 to 15 miles away', 'Economic Impact'],
+  '48': ['The features that raise and lower each market\'s score, plus scorecard and attendance decompositions', 'Market Details'],
+  '49': ['NFL attendance before and after 14 new stadiums since 2002', 'Market Details, pilot region pages'],
+  '50': ['A women\'s team in another league\'s venue draws 69% more; 4 of 6 new teams predicted within 12%', 'Pilot region pages'],
+  '54': ['How far people travel for recreational trips', 'Analysis only'],
+  '55': ['Catchment profile for any location', 'Analysis only'],
+  '56': ['Parking and transit near each venue, against attendance', 'Analysis only'],
+  '57': ['The MLB attendance effect of a new team, apart from a new ballpark', 'Analysis only'],
+  '58': ['Fan-base strength for each MLB and NBA franchise', 'Analysis only'],
+  '59': ['Ticket spending per team once a team is added, and college ticket revenue as competition', 'Market Details'],
+  '60': ['Markets that lost a team since 1960 and how long they waited for another', 'Market Details, teams lost'],
+  '61': ['People within 30, 60 and 100 miles and teams nearby; the added features were tested and not adopted', 'Market Details, fans within reach'],
+  '62': ['Every market-level result for one metro in one place', 'Analysis only'],
+  ref: ['Hand-built lookup tables, a source for each row', 'Inputs to the steps above'],
+  vm: ['Inputs and settings of the venue development workbook', 'Financial Model'],
+};
+const stepBrief = (p) => STEP_BRIEF[(String(p || '').match(/^\d+/) || [''])[0]] || (/^data\/reference/.test(p || '') ? STEP_BRIEF.ref : /venue model/.test(p || '') ? STEP_BRIEF.vm : ['', '']);
+const MODELS = [
+  { model: 'Market fit', step: '06', type: 'Machine learning', algo: 'Lasso logistic regression and LightGBM, averaged and recalibrated (Platt scaling)', predicts: 'Whether a market has at least one team in a league: how closely it resembles host markets', data: '385 markets, 26 features', result: 'Out-of-fold AUC 0.964 to 0.994', shown: 'Pick a Market, Market Details, scorecard' },
+  { model: 'Score drivers', step: '08, 48', type: 'Explanation', algo: 'SHAP on the LightGBM half, standardized coefficients on the logistic half', predicts: 'Which features raise or lower each market\'s score', data: 'Market fit models', result: 'Size carries 39% to 60%', shown: 'Market Details, Model Checks' },
+  { model: 'Ticket spending', step: '11', type: 'Machine learning', algo: 'LightGBM with Tweedie loss, monotone in income', predicts: 'Annual household spending on sporting-event tickets by householder age and income', data: 'BLS Consumer Expenditure Survey 2025', result: 'Deviance 53.9 against 65.8 for a flat average', shown: 'Fans and Spending, Market Details' },
+  { model: 'Buyer segments', step: '12', type: 'Machine learning', algo: 'Regression tree, six leaves, compared with a Gaussian mixture', predicts: 'Which households fall into which ticket-spending group', data: 'BLS households, 70% train and 30% test', result: 'Each leaf holds at least 5% of weighted households', shown: 'Fans and Spending' },
+  { model: 'Growth forecast', step: '15', type: 'Machine learning and statistics', algo: 'Average of the best 3 of 7: trend extension, AutoETS, AutoTheta, LightGBM, N-HiTS, Chronos-2 (with and without cross-learning)', predicts: 'Metro population and relative income to 2035', data: 'BEA and Census, 1969-2024', result: '3.5% error over ten years against 4.7% for trend', shown: 'Pick a Market, Market Details, scorecard' },
+  { model: 'Attendance', step: '17', type: 'Machine learning', algo: 'LightGBM on features known before each season', predicts: 'A team\'s attendance next season; the first five seasons of a new team', data: 'Lahman, Basketball-Reference, ESPN', result: 'Error 0.116 against 0.101 for last year\'s attendance', shown: 'Demand spread in the pro forma' },
+  { model: 'Win and new-ballpark effects', step: '04', type: 'Statistics', algo: 'Fixed-effects regression, standard errors clustered by team', predicts: 'How winning and a new ballpark move MLB attendance', data: 'Lahman, 1969-2025', result: 'Win coefficients 1.606 and 1.238', shown: 'Pro forma' },
+  { model: 'Pro forma', step: '21 to 26', type: 'Simulation', algo: 'Monte Carlo: 5,000 simulations of 30 seasons at a 5% real rate', predicts: 'Public cost per attendee and the owner\'s break-even', data: 'Venue costs, 17 deals, expansion-team win paths', result: 'Charlotte MLB: median $384M, $11.48 per attendee', shown: 'Market Details, Financial Model' },
+  { model: 'Pro forma drivers', step: '23', type: 'Statistics', algo: 'Regression of each simulation on its standardized drawn inputs', predicts: 'Which input drives the spread of public cost', data: 'The 5,000 simulations', result: 'Build cost 76%, public share 15%, demand 8%', shown: 'Financial Model' },
+  { model: 'Scorecard', step: '37', type: 'Scoring rule', algo: 'Seven weighted criteria; 5,000 random weightings', predicts: 'GO, CONDITIONAL or NO-GO, and the chance of a top-3 rank', data: '43 market and league pairs', result: 'Four reach GO', shown: 'Home, Market Details' },
+  { model: 'League choice', step: '39', type: 'Statistics', algo: 'Conditional logit', predicts: 'Which market a league picks from the eligible ones', data: '48 league moves, 1976-2025', result: 'Top-3 37.5% against 45.8% for picking the largest market', shown: 'Market Details, Model Checks' },
+  { model: 'Comparable markets', step: '42', type: 'Matching', algo: 'Nearest past entrants on five standardized features', predicts: 'Which past entrants a candidate most resembles', data: 'Markets the year before they got a team', result: 'Three comparables per candidate', shown: 'Market Details' },
+  { model: 'Smaller leagues', step: '31', type: 'Statistics', algo: 'Regression on log metro population and Google Trends interest', predicts: 'Team attendance in MLS, NWSL, USL and WNBA', data: '2025 attendance', result: 'NWSL: size plus interest explains 57%', shown: 'Pilot region pages' },
+  { model: 'New women\'s teams', step: '50', type: 'Machine learning', algo: 'Ridge regression and shallow LightGBM; a mixed model for fan base', predicts: 'A new NWSL or WNBA team\'s attendance against the league average', data: 'ESPN games', result: '4 of 6 expansion teams within 12%', shown: 'Pilot region pages' },
+  { model: 'Economic impact', step: '43, 44', type: 'Statistics', algo: 'Event study against matched metros; synthetic control with placebo tests', predicts: 'Change in income, wages and population after a first big-4 team', data: 'BEA, 10 metros', result: 'Income -3.4% (95% interval -8.1% to +2.0%)', shown: 'Economic Impact' },
+  { model: 'Home values', step: '46', type: 'Statistics', algo: 'Stacked event study and Callaway-Sant\'Anna', predicts: 'Home values near a new venue against farther ZIPs', data: 'Zillow, 39 venues', result: 'Shown with 95% intervals', shown: 'Economic Impact' },
+  { model: 'El Paso blind test', step: '36', type: 'Check', algo: 'Market fit and smaller-league models refit without El Paso', predicts: 'Scores for a market the models never saw', data: 'El Paso held out', result: 'Highest big-4 score 0.19; USL crowd 5,462 against 5,514', shown: 'El Paso Blind Test' },
+];
 function data() {
-  table($('#c-dm-catalog'), [{ key: 'dataset', label: 'Dataset' }, { key: 'used_for', label: 'Used for' }, { key: 'level', label: 'Level' }, { key: 'years', label: 'Years' }], D.catalog, { sortable: false, maxH: '560px' });
+  table($('#c-dm-catalog'), [{ key: 'dataset', label: 'Dataset' }, { key: 'years', label: 'Years' }, { key: 'showed', label: 'What it shows' }, { key: 'used', label: 'Where we used it' }], DATASETS, { sortable: false, maxH: '560px' });
+  table($('#c-dm-scraped'), [{ key: 'source', label: 'Source' }, { key: 'how', label: 'How it was collected' }, { key: 'got', label: 'What we got' }, { key: 'used', label: 'Where we used it' }, { key: 'limit', label: 'Watch for' }], SCRAPED, { sortable: false });
+  table($('#c-dm-models'), [{ key: 'model', label: 'Model' }, { key: 'step', label: 'Step' }, { key: 'type', label: 'Kind' }, { key: 'algo', label: 'Algorithm' }, { key: 'predicts', label: 'What it predicts' }, { key: 'data', label: 'Trained on' }, { key: 'result', label: 'Result' }, { key: 'shown', label: 'Shown on' }], MODELS, { sortable: false });
   const T = D.dict_tables, Cl = D.dict_columns;
   if (!T.length) return;
   const nOf = (k) => Cl.filter((r) => r.provenance === k).length;
@@ -8020,7 +8138,8 @@ function data() {
     const hit = (t) => !q || (t.table_name + ' ' + (t.description || '')).toLowerCase().includes(q) || Cl.some((c) => c.table_name === t.table_name && c.column_name.toLowerCase().includes(q));
     const rows = T.filter((t) => (S.dmArea === 'All' || t.area === S.dmArea) && hit(t));
     table($('#c-dm-tables'), [{ key: 'table_name', label: 'Table' }, { key: 'area', label: 'Area' }, { key: 'rows', label: 'Rows', num: true, fmt: F.int },
-      { key: 'description', label: 'What it holds' }, { key: 'produced_by', label: 'Built by' }], rows,
+      { key: 'description', label: 'What it holds' }, { key: 'says', label: 'What it shows', render: (r) => stepBrief(r.produced_by)[0] }, { key: 'used', label: 'Where we used it', render: (r) => stepBrief(r.produced_by)[1] },
+      { key: 'produced_by', label: 'Built by' }], rows,
     { maxH: '420px', onRow: (r) => { S.dmTable = r.table_name; drawCols(); }, isSel: (r) => r.table_name === S.dmTable, sortKey: null });
   };
   const drawCols = () => {
